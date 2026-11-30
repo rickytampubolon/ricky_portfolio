@@ -70,12 +70,21 @@ export interface Attribution {
 
 const STORE_KEY = "attribution";
 
+/** Referrer of the visit's first page. When an old link (e.g. /resume) goes through
+ *  the GitHub Pages 404 redirect, document.referrer becomes this site, so 404.html
+ *  saves the real one and index.html exposes it as window.__landingReferrer. */
+export function landingReferrer(): string {
+  const w = window as unknown as { __landingReferrer?: string };
+  return w.__landingReferrer || document.referrer;
+}
+
 function readAttribution(): Attribution {
   const params = new URLSearchParams(window.location.search);
   let refHost = "";
   try {
-    if (document.referrer) {
-      const u = new URL(document.referrer);
+    const ref = landingReferrer();
+    if (ref) {
+      const u = new URL(ref);
       if (u.hostname !== window.location.hostname) refHost = u.hostname;
     }
   } catch {

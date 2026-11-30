@@ -105,7 +105,16 @@
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-      gtag('config', 'G-6HCZ3FP6S0', { send_page_view: false });
+      // Real referrer saved by 404.html when the visit came through an old or unknown link
+      var landingRef = '';
+      try {
+        landingRef = sessionStorage.getItem('landing_referrer') || '';
+        sessionStorage.removeItem('landing_referrer');
+      } catch (e) {}
+      window.__landingReferrer = landingRef;
+      gtag('config', 'G-6HCZ3FP6S0', landingRef
+        ? { send_page_view: false, page_referrer: landingRef }
+        : { send_page_view: false });
     </script>
     <!-- Geist is self-hosted (see @font-face in src/index.css) -->
     <meta name="theme-color" content="#f8f8f8" />
@@ -117,9 +126,10 @@
     <script>
       // Restore path redirected via 404.html for GitHub Pages SPA routing
       (function () {
+        // get() already decodes; decoding twice breaks paths that contain "%".
         var p = new URLSearchParams(window.location.search).get('p');
-        if (p) {
-          window.history.replaceState(null, null, decodeURIComponent(p));
+        if (p && p.charAt(0) === '/' && p.charAt(1) !== '/') {
+          window.history.replaceState(null, '', p + window.location.hash);
         }
       })();
     </script>

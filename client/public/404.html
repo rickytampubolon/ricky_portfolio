@@ -1,16 +1,24 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
     <meta charset="utf-8">
-    <title>Ricky Halomoan | Lead Product Manager</title>
+    <title>Ricky Halomoan | Lead Country Product Manager</title>
     <script>
-      // Single Page Apps for GitHub Pages
-      // Redirects all 404s back to index.html, preserving the path in the query string
-      var l = window.location;
-      l.replace(
-        l.protocol + '//' + l.host + '/?p=' +
-        encodeURIComponent(l.pathname + l.search) + l.hash
-      );
+      // Single Page Apps for GitHub Pages: send every unknown path back to index.html.
+      (function () {
+        var l = window.location;
+        // The redirect replaces document.referrer with this site, so keep the real one for analytics.
+        try { if (document.referrer) sessionStorage.setItem('landing_referrer', document.referrer); } catch (e) {}
+        // Old links go straight to their section in one hop, keeping ?utm_ params.
+        var legacy = { '/resume': 'experience', '/contact': 'contact' };
+        var section = legacy[l.pathname.replace(/\/+$/, '').toLowerCase()];
+        l.replace(
+          l.protocol + '//' + l.host +
+          (section
+            ? '/' + l.search + '#' + section
+            : '/?p=' + encodeURIComponent(l.pathname + l.search) + l.hash)
+        );
+      })();
     </script>
   </head>
   <body></body>

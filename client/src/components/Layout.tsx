@@ -28,6 +28,7 @@ const navLinks = [
 export default function Layout({ children, title }: { children: React.ReactNode; title?: string }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     document.title = title
@@ -37,7 +38,11 @@ export default function Layout({ children, title }: { children: React.ReactNode;
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      buttonRef.current?.focus(); // focus would otherwise drop to the page when the menu unmounts
+    };
     const onClick = (e: MouseEvent) => {
       if (!menuRef.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -73,6 +78,7 @@ export default function Layout({ children, title }: { children: React.ReactNode;
           {/* Mobile: round menu button */}
           <div ref={menuRef} className="relative shrink-0 md:hidden">
             <button
+              ref={buttonRef}
               onClick={() => setOpen((o) => !o)}
               aria-label={open ? "Close menu" : "Open menu"}
               aria-expanded={open}

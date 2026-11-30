@@ -1,7 +1,5 @@
-import { lazy, Suspense } from "react";
-import { Toaster } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { Route, Switch } from "wouter";
+import { lazy, Suspense, useEffect } from "react";
+import { Route, Switch, useLocation } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { useAnalytics } from "./hooks/useAnalytics";
@@ -9,9 +7,13 @@ import { useAnalytics } from "./hooks/useAnalytics";
 const Home     = lazy(() => import("./pages/Home"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
-/* Old /resume and /contact links land on the matching section of the single page */
+/* Old /resume and /contact links land on the matching section of the single page.
+   On GitHub Pages, 404.html already handles them; this covers the dev server. */
 function ToSection({ id }: { id: string }) {
-  window.location.replace(`/#${id}`);
+  const [, navigate] = useLocation();
+  useEffect(() => {
+    navigate(`/${window.location.search}#${id}`, { replace: true });
+  }, [id, navigate]);
   return null;
 }
 
@@ -40,10 +42,7 @@ function App() {
   return (
     <ErrorBoundary>
       <ThemeProvider defaultTheme="light">
-        <TooltipProvider>
-          <Toaster />
-          <Router />
-        </TooltipProvider>
+        <Router />
       </ThemeProvider>
     </ErrorBoundary>
   );
