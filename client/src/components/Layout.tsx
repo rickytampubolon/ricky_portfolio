@@ -3,14 +3,18 @@ import { Menu, X } from "lucide-react";
 import { profile } from "../data/homeData";
 import Logo from "./Logo";
 
-/* Live Jakarta time. Rendered as text only, so it is not announced every second. */
+/* Live Jakarta time. Rendered as text only, so it is not announced every second.
+   Starts empty: the page HTML is built ahead of time, so the time fills in on load. */
 function JakartaClock() {
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
+    setNow(new Date());
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
   }, []);
-  const time = now.toLocaleTimeString("en-US", { timeZone: "Asia/Jakarta", hour: "numeric", minute: "2-digit", second: "2-digit" });
+  const time = now
+    ? now.toLocaleTimeString("en-US", { timeZone: "Asia/Jakarta", hour: "numeric", minute: "2-digit", second: "2-digit" })
+    : "\u00a0";
   return (
     <div className="leading-tight text-[0.85rem]">
       <p className="text-subtle">Jakarta, Indonesia</p>
@@ -33,7 +37,7 @@ export default function Layout({ children, title }: { children: React.ReactNode;
   useEffect(() => {
     document.title = title
       ? `${title} | ${profile.name}`
-      : `${profile.name} | ${profile.title}`;
+      : `${profile.name} | ${profile.title} at Green SM`;
   }, [title]);
 
   useEffect(() => {
@@ -104,7 +108,7 @@ export default function Layout({ children, title }: { children: React.ReactNode;
         <main id="main" className="flex-1 flex flex-col">{children}</main>
 
         <footer className="py-10 text-[0.9rem] text-subtle">
-          <p>© {new Date().getFullYear()} {profile.name}</p>
+          <p suppressHydrationWarning>© {new Date().getFullYear()} {profile.name}</p>
         </footer>
       </div>
     </div>
