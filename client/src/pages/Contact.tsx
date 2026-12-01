@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { profile, social } from "../data/homeData";
 import { track, getAttribution } from "../lib/analytics";
@@ -35,31 +35,55 @@ function validate(fields: FormState): FormErrors {
 }
 
 /* ── Submit handler ──────────────────────────────────────────── */
+type SendFailure = "network" | "service";
+
+/** Carries a visitor-facing reason, plus technical detail that only goes to analytics. */
+class SendError extends Error {
+  constructor(public reason: SendFailure, detail: string) {
+    super(detail);
+  }
+}
+
 async function submitForm(data: FormState): Promise<void> {
   const name = `${data.firstName} ${data.lastName}`;
   const a = getAttribution();
-  const res = await fetch("https://api.web3forms.com/submit", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({
-      access_key: WEB3FORMS_ACCESS_KEY,
-      name,
-      email:   data.email,
-      subject: `New message from ${name}`,
-      message: data.message,
-      /* where this visitor came from, shown in the notification email */
-      source:   a.source,
-      medium:   a.medium,
-      campaign: a.campaign ?? "",
-      referrer: a.referrer ?? "",
-    }),
-  });
-  const json = await res.json();
+  let res: Response;
+  try {
+    res = await fetch("https://api.web3forms.com/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        access_key: WEB3FORMS_ACCESS_KEY,
+        name,
+        email:   data.email,
+        subject: `New message from ${name}`,
+        message: data.message,
+        /* where this visitor came from, shown in the notification email */
+        source:   a.source,
+        medium:   a.medium,
+        campaign: a.campaign ?? "",
+        referrer: a.referrer ?? "",
+      }),
+    });
+  } catch (err) {
+    // fetch only rejects when the request never got a response (offline, blocked, DNS)
+    throw new SendError("network", err instanceof Error ? err.message : String(err));
+  }
+  let json: { success?: boolean; message?: string } = {};
+  try {
+    json = await res.json();
+  } catch {
+    /* not JSON, e.g. an HTML error page from the form service */
+  }
   if (!res.ok || !json.success) {
-    console.error("Web3Forms error:", json);
-    throw new Error(json.message ?? "Failed to send message.");
+    throw new SendError("service", json.message ?? `HTTP ${res.status}`);
   }
 }
+
+const FAILURE_TEXT: Record<SendFailure, string> = {
+  network: "Your message wasn't sent because the connection dropped. Check your internet and try again,",
+  service: "Your message wasn't sent because the form service didn't respond. Try again in a minute,",
+};
 
 /* ── Labelled field with an inline, announced error ──────────── */
 interface FieldProps {
@@ -107,10 +131,23 @@ export default function ContactSection() {
   const [touched,   setTouched]   = useState<Partial<Record<Field, boolean>>>({});
   const [loading,   setLoading]   = useState(false);
   const [success,   setSuccess]   = useState(false);
-  const [submitErr, setSubmitErr] = useState<string | null>(null);
+  const [submitErr, setSubmitErr] = useState<SendFailure | null>(null);
   const submitting = useRef(false);
 
   const started = useRef(false);
+
+  /* Keep keyboard and screen reader users in place when the form swaps for the
+     success message and back; otherwise focus drops to the top of the page. */
+  const successRef = useRef<HTMLDivElement>(null);
+  const refocusForm = useRef(false);
+  useEffect(() => {
+    if (success) {
+      successRef.current?.focus();
+    } else if (refocusForm.current) {
+      refocusForm.current = false;
+      document.getElementById("firstName")?.focus();
+    }
+  }, [success]);
 
   const update = (field: Field, value: string) => {
     if (!started.current) {
@@ -153,9 +190,10 @@ export default function ContactSection() {
       setTouched({});
       setErrors({});
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Unknown error";
-      track("form_error", { form: "contact" });
-      setSubmitErr(msg);
+      const reason: SendFailure = err instanceof SendError ? err.reason : "service";
+      const detail = err instanceof Error ? err.message : String(err);
+      track("form_error", { form: "contact", reason, detail: detail.slice(0, 100) });
+      setSubmitErr(reason);
     } finally {
       submitting.current = false;
       setLoading(false);
@@ -182,10 +220,10 @@ export default function ContactSection() {
 
         <div>
         {success ? (
-          <div role="status" className="py-2">
+          <div ref={successRef} tabIndex={-1} role="status" className="py-2">
             <p className="text-[1.25rem] font-medium mb-2">Message sent</p>
             <p className="text-subtle mb-5">Thanks for reaching out. I'll reply soon.</p>
-            <button onClick={() => setSuccess(false)} className="link inline-flex items-center min-h-11">
+            <button onClick={() => { refocusForm.current = true; setSuccess(false); }} className="link inline-flex items-center min-h-11">
               Send another message
             </button>
           </div>
@@ -210,7 +248,7 @@ export default function ContactSection() {
 
             {submitErr && (
               <p role="alert" className="text-[0.9rem] text-destructive">
-                The message was not sent ({submitErr}). Try again, or email me at{" "}
+                {FAILURE_TEXT[submitErr]} or email me at{" "}
                 <a href={`mailto:${profile.email}`} className="underline underline-offset-2">{profile.email}</a>.
               </p>
             )}

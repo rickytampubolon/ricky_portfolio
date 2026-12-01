@@ -1,61 +1,62 @@
-import { cn } from "@/lib/utils";
-import { AlertTriangle, RotateCcw } from "lucide-react";
-import { Component, ReactNode } from "react";
+import { Component, type ErrorInfo, type ReactNode } from "react";
+import { profile } from "@/data/homeData";
+import { track } from "@/lib/analytics";
+import { isReloadingForUpdate } from "@/lib/staleChunks";
 
 interface Props {
   children: ReactNode;
 }
 
 interface State {
-  hasError: boolean;
   error: Error | null;
 }
 
+/* Last-resort screen when the page fails to render. Visitors get a plain
+   message and a way out; the stack trace only shows in local development. */
 class ErrorBoundary extends Component<Props, State> {
-  constructor(props: Props) {
-    super(props);
-    this.state = { hasError: false, error: null };
-  }
+  state: State = { error: null };
 
   static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, error };
+    return { error };
+  }
+
+  componentDidCatch(error: Error, _info: ErrorInfo) {
+    if (isReloadingForUpdate()) return;
+    track("js_error", {
+      message: (error?.message || String(error)).slice(0, 150),
+      file: "render",
+      page_path: window.location.pathname + window.location.hash,
+    });
   }
 
   render() {
-    if (this.state.hasError) {
-      return (
-        <div className="flex items-center justify-center min-h-screen p-8 bg-background">
-          <div className="flex flex-col items-center w-full max-w-2xl p-8">
-            <AlertTriangle
-              size={48}
-              className="text-destructive mb-6 flex-shrink-0"
-            />
+    const { error } = this.state;
+    if (!error) return this.props.children;
+    // A newer version is loading; render nothing instead of flashing the error screen.
+    if (isReloadingForUpdate()) return null;
 
-            <h2 className="text-xl mb-4">An unexpected error occurred.</h2>
-
-            <div className="p-4 w-full rounded bg-muted overflow-auto mb-6">
-              <pre className="text-sm text-muted-foreground whitespace-break-spaces">
-                {this.state.error?.stack}
-              </pre>
-            </div>
-
-            <button
-              onClick={() => window.location.reload()}
-              className={cn(
-                "flex items-center gap-2 px-4 py-2 rounded-lg",
-                "bg-primary text-primary-foreground",
-                "hover:opacity-90 cursor-pointer"
-              )}
-            >
-              <RotateCcw size={16} />
-              Reload Page
-            </button>
-          </div>
-        </div>
-      );
-    }
-
-    return this.props.children;
+    return (
+      <main className="min-h-screen w-full max-w-4xl mx-auto px-6 flex flex-col justify-center pb-16">
+        <h1 className="text-[clamp(2rem,5vw,3rem)] font-semibold tracking-[-0.04em] leading-[1.15]">
+          This page didn't load properly.
+        </h1>
+        <p className="mt-4 text-[1.05rem] text-subtle max-w-md">
+          Reload to try again. If it keeps happening, email me at{" "}
+          <a href={`mailto:${profile.email}`} className="link">{profile.email}</a>.
+        </p>
+        <button
+          onClick={() => window.location.reload()}
+          className="mt-8 w-fit bg-foreground text-background rounded-full px-8 min-h-12 text-[0.95rem] font-medium hover:bg-foreground/85 transition-colors"
+        >
+          Reload page
+        </button>
+        {import.meta.env.DEV && (
+          <pre className="mt-10 p-4 rounded-xl bg-muted text-sm text-muted-foreground whitespace-pre-wrap overflow-auto">
+            {error.stack}
+          </pre>
+        )}
+      </main>
+    );
   }
 }
 

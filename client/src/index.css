@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* The shadcn components in components/ui are not used on the site; skip their classes */
+@source not "./components/ui";
+
 @theme inline {
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);
@@ -128,6 +131,8 @@
   button:not(:disabled), a[href] { cursor: pointer; }
 
   :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 2px; }
+  /* Sections and messages that receive focus from script only; they are not tab stops */
+  [tabindex="-1"]:focus { outline: none; }
 
   .skip-link {
     position: absolute; left: 1rem; top: -4rem; z-index: 100;

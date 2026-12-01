@@ -1,6 +1,6 @@
 import { useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
-import { track, getAttribution, initErrorTracking } from "../lib/analytics";
+import { track, getAttribution, initErrorTracking, landingReferrer } from "../lib/analytics";
 
 const SECTIONS = ["experience", "education", "contact"];
 const SCROLL_STEPS = [25, 50, 75, 100];
@@ -20,7 +20,7 @@ export function useAnalytics() {
       page_path: location,
       page_location: window.location.href,
       page_title: document.title,
-      page_referrer: document.referrer || undefined,
+      page_referrer: landingReferrer() || undefined,
       traffic_source: a.source,
       traffic_medium: a.medium,
       traffic_campaign: a.campaign,
@@ -52,30 +52,40 @@ export function useAnalytics() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  /* Section views: fires once when a section is at least half visible */
+  /* Section views: fires once when half the section, or half the screen, shows it.
+     The page is lazy-loaded, so sections are picked up whenever they appear. */
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
     const seen = new Set<string>();
+    const watched = new Set<string>();
     const io = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
           const id = e.target.id;
-          if (e.isIntersecting && !seen.has(id)) {
+          const enough = e.intersectionRatio >= 0.5 || e.intersectionRect.height >= window.innerHeight * 0.5;
+          if (e.isIntersecting && enough && !seen.has(id)) {
             seen.add(id);
             track("section_view", { section: id });
           }
         }
       },
-      { threshold: 0.5 },
+      { threshold: [0, 0.25, 0.5, 0.75] },
     );
-    const t = window.setTimeout(() => {
-      SECTIONS.forEach((id) => {
+    const watchNew = () => {
+      for (const id of SECTIONS) {
         const el = document.getElementById(id);
-        if (el) io.observe(el);
-      });
-    }, 500);
+        if (el && !watched.has(id)) {
+          watched.add(id);
+          io.observe(el);
+        }
+      }
+      if (watched.size === SECTIONS.length) mo.disconnect();
+    };
+    const mo = new MutationObserver(watchNew);
+    mo.observe(document.body, { childList: true, subtree: true });
+    watchNew();
     return () => {
-      window.clearTimeout(t);
+      mo.disconnect();
       io.disconnect();
     };
   }, []);

@@ -3,14 +3,18 @@ import { Menu, X } from "lucide-react";
 import { profile } from "../data/homeData";
 import Logo from "./Logo";
 
-/* Live Jakarta time. Rendered as text only, so it is not announced every second. */
+/* Live Jakarta time. Rendered as text only, so it is not announced every second.
+   Starts empty: the page HTML is built ahead of time, so the time fills in on load. */
 function JakartaClock() {
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
+    setNow(new Date());
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
   }, []);
-  const time = now.toLocaleTimeString("en-US", { timeZone: "Asia/Jakarta", hour: "numeric", minute: "2-digit", second: "2-digit" });
+  const time = now
+    ? now.toLocaleTimeString("en-US", { timeZone: "Asia/Jakarta", hour: "numeric", minute: "2-digit", second: "2-digit" })
+    : "\u00a0";
   return (
     <div className="leading-tight text-[0.85rem]">
       <p className="text-subtle">Jakarta, Indonesia</p>
@@ -28,16 +32,21 @@ const navLinks = [
 export default function Layout({ children, title }: { children: React.ReactNode; title?: string }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     document.title = title
       ? `${title} | ${profile.name}`
-      : `${profile.name} | ${profile.title}`;
+      : `${profile.name} | ${profile.title} at Green SM`;
   }, [title]);
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      buttonRef.current?.focus(); // focus would otherwise drop to the page when the menu unmounts
+    };
     const onClick = (e: MouseEvent) => {
       if (!menuRef.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -73,6 +82,7 @@ export default function Layout({ children, title }: { children: React.ReactNode;
           {/* Mobile: round menu button */}
           <div ref={menuRef} className="relative shrink-0 md:hidden">
             <button
+              ref={buttonRef}
               onClick={() => setOpen((o) => !o)}
               aria-label={open ? "Close menu" : "Open menu"}
               aria-expanded={open}
@@ -98,7 +108,7 @@ export default function Layout({ children, title }: { children: React.ReactNode;
         <main id="main" className="flex-1 flex flex-col">{children}</main>
 
         <footer className="py-10 text-[0.9rem] text-subtle">
-          <p>© {new Date().getFullYear()} {profile.name}</p>
+          <p suppressHydrationWarning>© {new Date().getFullYear()} {profile.name}</p>
         </footer>
       </div>
     </div>

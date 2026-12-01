@@ -9,10 +9,16 @@ export default function Home() {
   useEffect(() => {
     // Jump to a section, then clean the hash out of the address bar. Otherwise a saved or
     // autocompleted "rickyhlmn.com/#contact" would reopen the site scrolled to the bottom.
-    const go = (id: string) => {
+    const go = (id: string, moveFocus = false) => {
       const el = document.getElementById(id);
       if (!el) return false;
       el.scrollIntoView();
+      // Keyboard focus follows the jump, so the next Tab continues from the section
+      // (this is what makes the skip link work).
+      if (moveFocus) {
+        if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+        el.focus({ preventScroll: true });
+      }
       history.replaceState(null, "", window.location.pathname + window.location.search);
       return true;
     };
@@ -26,7 +32,7 @@ export default function Home() {
       const a = (e.target as Element).closest("a");
       const href = a?.getAttribute("href");
       if (!href || !/^\/?#./.test(href)) return;
-      if (go(href.replace(/^\/?#/, ""))) e.preventDefault();
+      if (go(href.replace(/^\/?#/, ""), true)) e.preventDefault();
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
